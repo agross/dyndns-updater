@@ -149,6 +149,8 @@ per-resolver timeout reset.
 
 ## CI and artifact verification
 
+CI installs OpenSpec 2.3.0 with Node.js 24 and runs `openspec validate --all --strict` before the Go checks and PR builds. Release publication reuses this CI gate. Run the same OpenSpec command locally when changing specs or changes.
+
 For workflow changes, run `actionlint .github/workflows/*.yml` and `git diff --check` in addition to formatting, vet, and race tests. Verify that CI's `push` trigger includes only `main`, `pull_request` remains enabled, and `workflow_call` still accepts the release commit ref. The release workflow must continue to pass `needs.resolve.outputs.commit` to CI and require both resolution and tests before publication. Do not trigger a release to test this configuration.
 
 `go test -run '^TestReleaseWorkflow' .` exercises the release workflow shell steps with temporary local Git repositories and a fake `gh` executable. It covers version validation, an explicit ancestor, `HEAD` at the checked-out non-`main` default-branch tip, rejected unmerged/missing/option-like revisions, release creation targeting the tested SHA (delegating missing-tag creation to GitHub), matching lightweight/annotated tags, and rejection of conflicting tags during resolution before emitting a commit for CI or builds. No GitHub release or real remote is used.

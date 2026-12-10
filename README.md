@@ -11,7 +11,7 @@ Copy [the example YAML](examples/dyndns-updater.yaml) to a private local file
 more named profiles and create the state directory with mode `0700` before running:
 
 ```sh
-go build -trimpath -o dyndns-updater .
+go build -trimpath -o dyndns-updater ./cmd/dyndns-updater
 ./dyndns-updater --help
 ./dyndns-updater --config /path/to/config.yaml
 ```
@@ -418,6 +418,10 @@ No example is installed or enabled by the build or tests. Real-provider validati
 and gateway migration require separate authorization.
 
 ## Development
+
+Go source and its tests live in `cmd/dyndns-updater/`, the command's `main`
+package. Module files (`go.mod` and `go.sum`) stay at the repository root.
+Run build and test commands below from that root.
 
 Install Go 1.27.3 or newer. For OpenSpec validation, use the Node.js version in
 [.node-version](.node-version), then run `npm ci` and `npm run validate:openspec`.

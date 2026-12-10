@@ -65,7 +65,7 @@ jobs:
             name="dyndns-updater_${short_sha}_${os}_${arch}"
             dir="dist/${os}_${arch}"
             mkdir -p "$dir/$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o "$dir/$name/dyndns-updater" .
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o "$dir/$name/dyndns-updater" ./cmd/dyndns-updater
             tar -C "$dir/$name" -czf "$dir/$name.tar.gz" dyndns-updater
             rm -r "${dir:?}/${name:?}"
             (cd "$dir" && sha256sum ./*.tar.gz > checksums.txt)

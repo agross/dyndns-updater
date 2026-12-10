@@ -1,5 +1,7 @@
 # Agent instructions
 
+- Use plain, descriptive commit subjects and pull request titles. Do not use Conventional Commit prefixes such as `feat:`, `fix:`, or `style:`.
+
 - Read README.md and TESTING.md before changing behavior; keep them accurate.
 - Work in small vertical slices. For behavior changes, add a failing test at an agreed public boundary, implement it, then run the relevant checks. The CLI and provider HTTP requests are agreed boundaries.
 - Use local fake services and temporary files in automated tests. Never update real DNS or send real mail in the default suite.

@@ -1,0 +1,13 @@
+{
+  "name": "dyndns-updater",
+  "private": true,
+  "scripts": {
+    "validate:openspec": "openspec validate --all --strict"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  }
+}

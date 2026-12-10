@@ -419,7 +419,10 @@ and gateway migration require separate authorization.
 
 ## Development
 
-Install Go 1.27.3 or newer. Run:
+Install Go 1.27.3 or newer. For OpenSpec validation, use the Node.js version in
+[.node-version](.node-version), then run `npm ci` and `npm run validate:openspec`.
+The validation script runs `openspec validate --all --strict` with the project-local
+OpenSpec dependency. Run:
 
 ```sh
 go test ./...
@@ -470,4 +473,4 @@ Replace `<merge-SHA>` with the short SHA in the downloaded filenames. Both artif
 These are untrusted, unsigned test builds of GitHub's PR **merge commit**, not just the branch head and not a published release. Review the changes before running them and use an isolated test environment without production credentials. Checksums detect damaged downloads, not a malicious build. PR CI only builds and uploads artifacts after the checks pass; it neither publishes releases nor deploys to a gateway. Push CI and release CI do not upload PR artifacts. Cross-compilation does not establish runtime compatibility on macOS or arm64.
 
 This implementation does not publish a release, enable a timer, or deploy anything.
-Renovate proposes Go, module, and GitHub Actions updates.
+Renovate proposes Go, module, GitHub Actions, npm dependency, and `.node-version` updates.

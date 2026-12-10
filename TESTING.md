@@ -149,7 +149,7 @@ per-resolver timeout reset.
 
 ## CI and artifact verification
 
-CI installs OpenSpec 2.3.0 with Node.js 24 and runs `openspec validate --all --strict` before the Go checks and PR builds. Release publication reuses this CI gate. Run the same OpenSpec command locally when changing specs or changes.
+CI reads the Node.js version from `.node-version`, installs the locked development dependencies with `npm ci`, and runs `npm run validate:openspec` before the Go checks and PR builds. This script runs `openspec validate --all --strict`. Release publication reuses this CI gate. Use the same Node.js version and npm commands locally when changing specs or changes.
 
 For workflow changes, run `actionlint .github/workflows/*.yml` and `git diff --check` in addition to formatting, vet, and race tests. Verify that CI's `push` trigger includes only `main`, `pull_request` remains enabled, and `workflow_call` still accepts the release commit ref. The release workflow must continue to pass `needs.resolve.outputs.commit` to CI and require both resolution and tests before publication. Do not trigger a release to test this configuration.
 

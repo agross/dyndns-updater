@@ -3,17 +3,18 @@
 ## Purpose
 
 Deliver checked binaries and safe test artifacts while retaining
-human-controlled production releases. This is a retrospective baseline; see
-[provenance](../../README.md).
+human-controlled production releases. See [provenance](../../README.md).
 
 ## Requirements
 
 ### Requirement: Run aligned CI without duplicate branch-push runs
 
-CI SHALL run on pull request updates and pushes to `main`, not separate pushes
-to feature branches or tags. It SHALL check Go formatting, run vet, and run
-tests with the race detector. Its reusable workflow SHALL accept the selected
-release commit ref so publication tests the same resolved commit it builds.
+CI SHALL run on pull request updates, pushes to `main` and `renovate/**`, and
+manual dispatch, not separate pushes to other feature branches or tags. It SHALL
+skip same-repository Renovate PR jobs that reuse branch push checks, while still
+checking fork PRs. It SHALL check Go formatting, run vet, and run tests with the
+race detector. Its reusable workflow SHALL accept the selected release commit
+ref so publication tests the same resolved commit it builds.
 
 #### Scenario: Push to a feature branch with an open PR
 
@@ -66,10 +67,9 @@ tags.
 
 #### Scenario: Existing version tag points elsewhere
 
-- **WHEN** a manual release selects a commit different from the existing version
-  tag's commit
-- **THEN** resolution fails before emitting a commit for CI or building a
-  release
+- **WHEN** a release selects a commit different from the existing version tag's
+  commit
+- **THEN** resolution fails before emitting a commit for building a release
 - **AND** the existing tag remains unchanged
 
 ##### Evidence
@@ -86,7 +86,8 @@ checkout. Publication SHALL depend on successful resolution and CI, producing
 Linux/macOS amd64/arm64 executable archives and SHA-256 checksums. Release
 creation SHALL target that checked-out SHA, allowing GitHub to create a missing
 tag at it. Validation SHALL NOT trigger a real release. A default-branch push
-alone SHALL NOT publish.
+alone SHALL NOT publish. Releases SHALL remain human-triggered through the
+release workflow's `workflow_dispatch`.
 
 #### Scenario: Human chooses an ancestor of the default branch
 
@@ -104,6 +105,29 @@ Sources: [#2](https://github.com/agross/dyndns-updater/issues/2),
 [release_workflow_test.go](../../../release_workflow_test.go), workflow
 dependency inspection in
 [TESTING.md](../../../TESTING.md#ci-and-artifact-verification).
+
+### Requirement: Maintain lockfiles and automerge checked dependency branches
+
+Renovate SHALL follow rechnungen's general presets: weekly lockfile maintenance,
+minor/patch branch automerge, stale-PR rebasing, vulnerability alerts, disabled
+rate limiting, non-semantic commit subjects, and dependency labels. Major
+updates SHALL remain reviewable PRs. Branch automerge SHALL require successful
+checks; repository permissions and protection SHALL still apply.
+
+#### Scenario: Renovate updates a branch without a PR
+
+- **WHEN** Renovate pushes an eligible dependency update to `renovate/**`
+- **THEN** push CI checks it before branch automerge
+- **AND** the dependency branch publishes no release or PR artifacts
+- **AND** its resulting main-branch push receives normal CI without publishing a release
+
+##### Evidence
+
+Source: direct human request to adopt rechnungen's Renovate and delivery policy.
+Configuration: [Renovate](../../../renovate.json5),
+[CI](../../../.github/workflows/ci.yml). CI dependency and event guards:
+`TestReleaseWorkflowCIGate` in [release_workflow_test.go](../../../release_workflow_test.go).
+Renovate configuration validation does not prove live branch-protection permissions.
 
 ### Requirement: Keep verification offline and installation explicit
 

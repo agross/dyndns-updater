@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - main
+      - 'renovate/**'
   pull_request:
+  workflow_dispatch:
   workflow_call:
     inputs:
       ref:
@@ -16,6 +18,9 @@ permissions:
 
 jobs:
   test:
+    # Same-repository Renovate PRs reuse push checks, including no-PR automerges.
+    # Fork PRs still need checks, even when their branch uses the Renovate prefix.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/') || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     steps:
@@ -62,7 +67,7 @@ jobs:
             mkdir -p "$dir/$name"
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o "$dir/$name/dyndns-updater" .
             tar -C "$dir/$name" -czf "$dir/$name.tar.gz" dyndns-updater
-            rm -r "$dir/$name"
+            rm -r "${dir:?}/${name:?}"
             (cd "$dir" && sha256sum ./*.tar.gz > checksums.txt)
           done
 

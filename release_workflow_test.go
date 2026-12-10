@@ -68,6 +68,42 @@ func runReleaseStep(t *testing.T, workflow releaseWorkflow, job, name, dir strin
 	return "", nil
 }
 
+func TestReleaseWorkflowCIGate(t *testing.T) {
+	data, err := os.ReadFile(".github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ci struct {
+		On struct {
+			Push     struct{ Branches []string }
+			PR       yaml.Node `yaml:"pull_request"`
+			Dispatch yaml.Node `yaml:"workflow_dispatch"`
+		}
+		Jobs map[string]struct {
+			If   string
+			Uses string
+		}
+	}
+	if err := yaml.Unmarshal(data, &ci); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ci.On.Push.Branches, ",") != "main,renovate/**" {
+		t.Fatalf("push checks must cover main and Renovate branches only: %v", ci.On.Push.Branches)
+	}
+	if ci.On.PR.Kind == 0 || ci.On.Dispatch.Kind == 0 {
+		t.Fatal("PR and manual CI triggers must remain enabled")
+	}
+	// The job condition is the Actions public boundary for event routing.
+	if ci.Jobs["test"].If != "github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/') || github.event.pull_request.head.repo.full_name != github.repository" {
+		t.Fatal("only same-repository Renovate PRs may reuse branch checks")
+	}
+	for name, job := range ci.Jobs {
+		if strings.Contains(job.Uses, "release.yml") {
+			t.Fatalf("CI job %s must not publish releases", name)
+		}
+	}
+}
+
 func TestReleaseWorkflowResolve(t *testing.T) {
 	workflow := readReleaseWorkflow(t)
 	if !workflow.On.Dispatch.Inputs["version"].Required || workflow.On.Dispatch.Inputs["commit"].Default != "HEAD" || workflow.On.Dispatch.Inputs["commit"].Required {

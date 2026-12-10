@@ -22,11 +22,12 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
+          node-version-file: .node-version
+          cache: npm
       - name: Install OpenSpec
-        run: npm install --global @fission-ai/openspec@2.3.0
+        run: npm ci
       - name: Validate OpenSpec
-        run: openspec validate --all --strict
+        run: npm run validate:openspec
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
       - name: Vet

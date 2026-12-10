@@ -30,7 +30,7 @@ type releaseWorkflow struct {
 
 func readReleaseWorkflow(t *testing.T) releaseWorkflow {
 	t.Helper()
-	data, err := os.ReadFile(".github/workflows/release.yml")
+	data, err := os.ReadFile("../../.github/workflows/release.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func runReleaseStep(t *testing.T, workflow releaseWorkflow, job, name, dir strin
 }
 
 func TestReleaseWorkflowCIGate(t *testing.T) {
-	data, err := os.ReadFile(".github/workflows/ci.yml")
+	data, err := os.ReadFile("../../.github/workflows/ci.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

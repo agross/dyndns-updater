@@ -1,5 +1,10 @@
 # Testing
 
+Go source and tests live together in `cmd/dyndns-updater/`. Run the following
+commands from the repository root; `./...` includes the command package.
+Workflow tests read the repository's `.github/workflows/` files relative to that
+package directory.
+
 Run `go test ./...`, `go test -race ./...`, `go vet ./...`, and `gofmt -l .`.
 The default suite needs no credentials and never updates real DNS or submits real
 mail. Local HTTP fake providers, temporary configuration/state, synthetic
@@ -153,7 +158,7 @@ CI reads the Node.js version from `.node-version`, installs the locked developme
 
 For workflow changes, run `actionlint .github/workflows/*.yml` and `git diff --check` in addition to formatting, vet, and race tests. CI must check pushes to `main` and `renovate/**`, retain PR/manual triggers, and skip only same-repository Renovate PR jobs that reuse push checks. Fork PR checks must remain enabled. Other branch pushes have no automatic run. CI must not publish releases on pushes, PRs, or manual CI dispatch. The separate release workflow remains `workflow_dispatch` only and passes its resolved commit to reusable CI before publication. Do not trigger a release to test this configuration.
 
-`go test -run '^TestReleaseWorkflow' .` exercises the release workflow shell steps with temporary local Git repositories and a fake `gh` executable. It covers CI event guards and the absence of automatic release calls, manual release inputs, version validation, an explicit ancestor, `HEAD` at the checked-out non-`main` default-branch tip, rejected unmerged/missing/option-like revisions, release creation targeting the tested SHA (delegating missing-tag creation to GitHub), matching lightweight/annotated tags, and rejection of conflicting tags during resolution before emitting a commit for CI or builds. No GitHub release or real remote is used.
+`go test -run '^TestReleaseWorkflow' ./cmd/dyndns-updater` exercises the release workflow shell steps with temporary local Git repositories and a fake `gh` executable. It covers CI event guards and the absence of automatic release calls, manual release inputs, version validation, an explicit ancestor, `HEAD` at the checked-out non-`main` default-branch tip, rejected unmerged/missing/option-like revisions, release creation targeting the tested SHA (delegating missing-tag creation to GitHub), matching lightweight/annotated tags, and rejection of conflicting tags during resolution before emitting a commit for CI or builds. No GitHub release or real remote is used.
 
 For PR artifacts, exercise the workflow's build commands for Linux and macOS on amd64 and arm64, verify `checksums.txt`, extract the Linux amd64 archive on a matching host, and run its `--help`. On GitHub, confirm exactly one active `pull_request` CI run for a user PR's current head, no feature-branch `push` CI run, Renovate branch push checks without duplicate PR jobs or artifacts, and exactly four separately downloadable artifacts for user PRs clearly named for Linux amd64, Linux arm64, macOS amd64, and macOS arm64. Download each artifact and confirm it contains only the matching archive and a `checksums.txt` that verifies that archive independently. Verify every archive's executable mode and run the extracted Linux amd64 `--help` on a matching host. Confirm the artifact names and archive filenames use Git's short abbreviation of the run's checked-out merge SHA (`git rev-parse --short HEAD`, distinct from the PR head; length is not fixed), matching the build step's `short_sha` output, and retain the 14-day expiry. A `main` push cannot be exercised until a human merges; check its trigger configuration without pushing to `main`. These checks do not prove runtime compatibility on every target. See the [artifact instructions](README.md#try-a-pull-request-build).
 

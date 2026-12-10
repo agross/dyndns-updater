@@ -7,3 +7,11 @@ Work starts either with a direct human request to an interactive agent (such as 
 Run `go test ./...`, `go test -race ./...`, `go vet ./...`, and check formatting with `gofmt -l .`. The CLI implements one-shot updates from ordered public IPv4 sources; tests use only local fake providers and mail submission. Go must be installed separately. No production deployment is authorized by onboarding.
 
 Future policy changes require review. No separate preview host or support integration is configured; Hermes automation has not yet been updated or verified against the label-based rule.
+
+The [OpenSpec baseline and workflow](../openspec/README.md) describes current
+capabilities with issue and acceptance-test references. For future product changes,
+link the GitHub issue when one exists, otherwise record the direct human request
+and scope in the OpenSpec proposal and resulting pull request. Describe intended behavior in
+delta specs, and verify those scenarios at the existing public boundaries before
+archiving. OpenSpec supplements this workflow; it does not grant authorization or
+replace required checks, independent review, or human-controlled merges/releases.

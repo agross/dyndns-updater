@@ -434,6 +434,11 @@ independent review, and human merges. The default suite uses only local fake
 providers, temporary state, synthetic addresses, and fake sendmail; it never
 updates real DNS or submits real mail.
 
+[OpenSpec capability specs](openspec/README.md) record the current behavior as
+requirements and scenarios, reconstructed from completed issues and acceptance
+tests. Future changes can propose updates to those specs before implementation;
+GitHub issues and the development policy still govern scope and authorization.
+
 ## CI, releases, and dependencies
 
 GitHub Actions checks formatting, runs `go vet`, and runs the test suite with the race detector once per pull request update and on pushes to `main`. Pushes to other branches and tags do not start a separate CI run. The same checks are reusable by the manually triggered release workflow: a human supplies a release `version` in the form `v1.2.3` and an optional `commit` (SHA or Git revision). The commit defaults to `HEAD`, meaning the current tip of the repository default branch, and must be reachable from that branch. Existing version tags must point to the selected commit; resolution rejects conflicts before CI or builds run. The resolved SHA must pass CI before publication of Linux and macOS binaries for amd64 and arm64, plus SHA-256 checksums. After CI succeeds, GitHub release creation creates a missing version tag at that SHA; an existing tag is accepted only if it points to the same commit. Conflicting tags are rejected and never moved.

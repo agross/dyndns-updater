@@ -1,39 +1,52 @@
 name: CI
+
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
   workflow_call:
     inputs:
       ref:
         type: string
         required: false
+
 permissions:
   contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
+
       - name: Install OpenSpec
         run: npm ci
+
       - name: Validate OpenSpec
         run: npm run validate:openspec
+
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
+
       - name: Vet
         run: go vet ./...
+
       - name: Test with race detector
         run: go test -race ./...
+
       - name: Build pull request executables
         id: build
         if: github.event_name == 'pull_request'
@@ -52,6 +65,7 @@ jobs:
             rm -r "$dir/$name"
             (cd "$dir" && sha256sum ./*.tar.gz > checksums.txt)
           done
+
       - name: Upload Linux amd64 executable
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -60,6 +74,7 @@ jobs:
           path: dist/linux_amd64/
           if-no-files-found: error
           retention-days: 14
+
       - name: Upload Linux arm64 executable
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -68,6 +83,7 @@ jobs:
           path: dist/linux_arm64/
           if-no-files-found: error
           retention-days: 14
+
       - name: Upload macOS amd64 executable
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -76,6 +92,7 @@ jobs:
           path: dist/darwin_amd64/
           if-no-files-found: error
           retention-days: 14
+
       - name: Upload macOS arm64 executable
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

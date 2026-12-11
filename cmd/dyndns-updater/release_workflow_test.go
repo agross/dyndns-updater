@@ -75,7 +75,7 @@ func TestReleaseWorkflowCIGate(t *testing.T) {
 	}
 	var ci struct {
 		On struct {
-			Push     struct{ Branches []string }
+			Push     yaml.Node `yaml:"push"`
 			PR       yaml.Node `yaml:"pull_request"`
 			Dispatch yaml.Node `yaml:"workflow_dispatch"`
 		}
@@ -87,19 +87,81 @@ func TestReleaseWorkflowCIGate(t *testing.T) {
 	if err := yaml.Unmarshal(data, &ci); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(ci.On.Push.Branches, ",") != "main,renovate/**" {
-		t.Fatalf("push checks must cover main and Renovate branches only: %v", ci.On.Push.Branches)
+	if ci.On.Push.Kind == 0 || ci.On.Push.Tag != "!!null" {
+		t.Fatal("push checks must cover every branch without filters")
 	}
 	if ci.On.PR.Kind == 0 || ci.On.Dispatch.Kind == 0 {
-		t.Fatal("PR and manual CI triggers must remain enabled")
+		t.Fatal("CI must retain PR artifacts and manual dispatch")
 	}
 	// The job condition is the Actions public boundary for event routing.
-	if ci.Jobs["test"].If != "github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/') || github.event.pull_request.head.repo.full_name != github.repository" {
-		t.Fatal("only same-repository Renovate PRs may reuse branch checks")
+	if ci.Jobs["test"].If != "github.event_name != 'pull_request'" {
+		t.Fatal("checks must run on push, manual, and reusable CI without duplicate PR tests")
 	}
 	for name, job := range ci.Jobs {
 		if strings.Contains(job.Uses, "release.yml") {
 			t.Fatalf("CI job %s must not publish releases", name)
+		}
+	}
+}
+
+func TestPRArtifactsWorkflow(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			If    string
+			Needs []string
+			Steps []struct {
+				Uses string
+				Run  string
+				With map[string]string
+			}
+		}
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	build := workflow.Jobs["pr-artifacts"]
+	if build.If != "github.event_name == 'pull_request'" || len(build.Needs) != 0 {
+		t.Fatal("manual-test artifacts must run only on PRs, independently of push checks")
+	}
+	uploads := make(map[string]string)
+	for name, job := range workflow.Jobs {
+		for _, step := range job.Steps {
+			if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
+				if name != "pr-artifacts" {
+					t.Fatal("only PR jobs may upload test artifacts")
+				}
+				uploads[step.With["name"]] = step.With["path"]
+				if step.With["retention-days"] != "14" || step.With["if-no-files-found"] != "error" {
+					t.Fatal("artifact retention and missing-file guards must remain")
+				}
+			}
+			if name == "pr-artifacts" {
+				if strings.Contains(step.Run, "go test") || strings.Contains(step.Run, "go vet") {
+					t.Fatal("PR builds must not duplicate push checks")
+				}
+				if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["ref"] != "" {
+					t.Fatal("PR builds must retain the default merge-commit checkout")
+				}
+			}
+		}
+	}
+	want := map[string]string{
+		"linux-amd64": "dist/linux_amd64/",
+		"linux-arm64": "dist/linux_arm64/",
+		"macos-amd64": "dist/darwin_amd64/",
+		"macos-arm64": "dist/darwin_arm64/",
+	}
+	if len(uploads) != len(want) {
+		t.Fatalf("want four independent PR artifacts, got %v", uploads)
+	}
+	for platform, path := range want {
+		name := "dyndns-updater-pr-${{ github.event.pull_request.number }}-" + platform + "-${{ steps.build.outputs.short_sha }}"
+		if uploads[name] != path {
+			t.Errorf("artifact %s: got path %q, want %q", name, uploads[name], path)
 		}
 	}
 }

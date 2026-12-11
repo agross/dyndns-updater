@@ -2,9 +2,6 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      - 'renovate/**'
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -18,9 +15,7 @@ permissions:
 
 jobs:
   test:
-    # Same-repository Renovate PRs reuse push checks, including no-PR automerges.
-    # Fork PRs still need checks, even when their branch uses the Renovate prefix.
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/') || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     steps:
@@ -52,9 +47,19 @@ jobs:
       - name: Test with race detector
         run: go test -race ./...
 
+  pr-artifacts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
       - name: Build pull request executables
         id: build
-        if: github.event_name == 'pull_request'
         run: |
           short_sha=$(git rev-parse --short HEAD)
           echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
@@ -72,7 +77,6 @@ jobs:
           done
 
       - name: Upload Linux amd64 executable
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dyndns-updater-pr-${{ github.event.pull_request.number }}-linux-amd64-${{ steps.build.outputs.short_sha }}
@@ -81,7 +85,6 @@ jobs:
           retention-days: 14
 
       - name: Upload Linux arm64 executable
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dyndns-updater-pr-${{ github.event.pull_request.number }}-linux-arm64-${{ steps.build.outputs.short_sha }}
@@ -90,7 +93,6 @@ jobs:
           retention-days: 14
 
       - name: Upload macOS amd64 executable
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dyndns-updater-pr-${{ github.event.pull_request.number }}-macos-amd64-${{ steps.build.outputs.short_sha }}
@@ -99,7 +101,6 @@ jobs:
           retention-days: 14
 
       - name: Upload macOS arm64 executable
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dyndns-updater-pr-${{ github.event.pull_request.number }}-macos-arm64-${{ steps.build.outputs.short_sha }}

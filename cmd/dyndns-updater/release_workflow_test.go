@@ -75,8 +75,9 @@ func TestReleaseWorkflowCIGate(t *testing.T) {
 	}
 	var ci struct {
 		On struct {
-			Push     yaml.Node `yaml:"push"`
+			Push     struct{ Branches []string }
 			PR       yaml.Node `yaml:"pull_request"`
+			PRTarget yaml.Node `yaml:"pull_request_target"`
 			Dispatch yaml.Node `yaml:"workflow_dispatch"`
 		}
 		Jobs map[string]struct {
@@ -87,15 +88,15 @@ func TestReleaseWorkflowCIGate(t *testing.T) {
 	if err := yaml.Unmarshal(data, &ci); err != nil {
 		t.Fatal(err)
 	}
-	if ci.On.Push.Kind == 0 || ci.On.Push.Tag != "!!null" {
-		t.Fatal("push checks must cover every branch without filters")
+	if strings.Join(ci.On.Push.Branches, ",") != "main,renovate/**" {
+		t.Fatalf("push checks must cover main and Renovate branch HEADs only: %v", ci.On.Push.Branches)
 	}
-	if ci.On.PR.Kind == 0 || ci.On.Dispatch.Kind == 0 {
-		t.Fatal("CI must retain PR artifacts and manual dispatch")
+	if ci.On.PR.Kind == 0 || ci.On.PRTarget.Kind != 0 || ci.On.Dispatch.Kind == 0 {
+		t.Fatal("CI must test PR merge commits and retain manual dispatch")
 	}
 	// The job condition is the Actions public boundary for event routing.
-	if ci.Jobs["test"].If != "github.event_name != 'pull_request'" {
-		t.Fatal("checks must run on push, manual, and reusable CI without duplicate PR tests")
+	if ci.Jobs["test"].If != "" {
+		t.Fatal("PR merge checks and Renovate HEAD checks must both run, including fallback PRs")
 	}
 	for name, job := range ci.Jobs {
 		if strings.Contains(job.Uses, "release.yml") {
@@ -111,9 +112,10 @@ func TestPRArtifactsWorkflow(t *testing.T) {
 	}
 	var workflow struct {
 		Jobs map[string]struct {
-			If    string
-			Needs []string
 			Steps []struct {
+				Name string
+				ID   string
+				If   string
 				Uses string
 				Run  string
 				With map[string]string
@@ -123,29 +125,29 @@ func TestPRArtifactsWorkflow(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	build := workflow.Jobs["pr-artifacts"]
-	if build.If != "github.event_name == 'pull_request'" || len(build.Needs) != 0 {
-		t.Fatal("manual-test artifacts must run only on PRs, independently of push checks")
+	if len(workflow.Jobs) != 1 {
+		t.Fatal("CI must use one job without event-specific skipped jobs")
 	}
 	uploads := make(map[string]string)
-	for name, job := range workflow.Jobs {
+	for _, job := range workflow.Jobs {
 		for _, step := range job.Steps {
 			if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
-				if name != "pr-artifacts" {
-					t.Fatal("only PR jobs may upload test artifacts")
+				if step.If != "github.event_name == 'pull_request'" {
+					t.Fatal("test artifacts require a PR event")
 				}
 				uploads[step.With["name"]] = step.With["path"]
 				if step.With["retention-days"] != "14" || step.With["if-no-files-found"] != "error" {
 					t.Fatal("artifact retention and missing-file guards must remain")
 				}
 			}
-			if name == "pr-artifacts" {
-				if strings.Contains(step.Run, "go test") || strings.Contains(step.Run, "go vet") {
-					t.Fatal("PR builds must not duplicate push checks")
-				}
-				if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["ref"] != "" {
-					t.Fatal("PR builds must retain the default merge-commit checkout")
-				}
+			if step.Name == "Find pull request" {
+				t.Fatal("PR artifacts must use the event context without an API lookup")
+			}
+			if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["ref"] != "${{ inputs.ref || github.sha }}" {
+				t.Fatal("checkout must use the PR merge SHA, pushed HEAD, or selected release ref")
+			}
+			if step.ID == "build" && step.If != "github.event_name == 'pull_request'" {
+				t.Fatal("test builds require a PR event")
 			}
 		}
 	}

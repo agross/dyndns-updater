@@ -9,21 +9,28 @@ human-controlled production releases. See [provenance](../../README.md).
 
 ### Requirement: Run aligned CI without duplicate branch-push runs
 
-CI SHALL run checks on every push and manual dispatch. Pull request events
-SHALL run only the artifact job, without duplicate tests. CI SHALL check Go
-formatting, run vet, and run tests with the race detector. Reusable CI SHALL
-accept the selected release commit ref so publication tests the same resolved
-commit it builds.
+CI SHALL check PR merge commits via `pull_request`, and branch HEADs on pushes
+to `main` and `renovate/**`. Other branch pushes and tags SHALL NOT start CI.
+Manual dispatch SHALL remain enabled. Checks SHALL include Go formatting, vet,
+and race tests. Reusable CI SHALL accept the selected release commit ref so
+publication tests the same resolved commit it builds.
 
 #### Scenario: Fork pull request
 
 - **WHEN** a fork pull request opens or updates
-- **THEN** it receives independent artifact builds without starting repository test CI
+- **THEN** CI checks its merge into the target branch
 
 #### Scenario: Push to a feature branch with an open PR
 
 - **WHEN** a feature branch receives a push updating its pull request
-- **THEN** the push run checks it and the PR run builds artifacts without repeating tests
+- **THEN** a PR run checks its merge commit and builds test artifacts after checks pass
+- **AND** no separate feature-branch push run starts
+
+#### Scenario: Renovate fallback PR
+
+- **WHEN** Renovate opens a fallback PR for its branch
+- **THEN** its push run checks HEAD and its PR run checks the merge commit
+- **AND** neither test job is skipped
 
 ##### Evidence
 
@@ -36,29 +43,29 @@ hosted-trigger test is claimed.
 
 ### Requirement: Provide four independently downloadable PR builds
 
-A PR-only job in CI SHALL build Linux/macOS amd64/arm64 from the PR merge
-commit independently of push CI, without repeating tests. Each artifact SHALL
-contain its executable archive and `checksums.txt`. Names SHALL include PR,
-platform, architecture, and short merge SHA; archives SHALL use `linux`/`darwin`.
-Artifacts SHALL expire after 14 days and retain executable mode. Only PR events
-SHALL upload test artifacts. PR builds SHALL NOT release or deploy.
+After checks pass, PR CI SHALL build Linux/macOS amd64/arm64 from the tested
+merge commit. Each artifact SHALL contain its executable archive and
+`checksums.txt` and identify PR, platform, architecture, and short merge SHA;
+archives SHALL use `linux`/`darwin`. Artifacts SHALL expire after 14 days and
+retain executable mode. Push, manual, and reusable release CI SHALL NOT upload
+PR artifacts. Test builds SHALL NOT release or deploy.
 
 #### Scenario: Runs outside pull requests
 
 - **WHEN** CI runs for a push, manual dispatch, or a release
 - **THEN** it uploads no PR artifacts
+- **AND** the manual release workflow retains its normal release archives and checksums
 
-#### Scenario: PR artifact build is independent of tests
+#### Scenario: PR opens after a branch push
 
-- **WHEN** a pull request opens or updates
-- **THEN** the artifact job builds its merge commit without waiting for push checks
-- **AND** artifact success does not claim that merge-commit tests passed
+- **WHEN** a pull request opens or reopens without another push
+- **THEN** the PR event starts merge-commit checks and creates artifacts after success
 
 #### Scenario: Download one target without the others
 
-- **WHEN** a tester downloads the Linux amd64 artifact from a successful PR artifact job
+- **WHEN** a tester downloads the Linux amd64 artifact from a successful PR run
 - **THEN** it contains only its target archive and matching checksum manifest
-- **AND** its names identify the checked-out merge commit SHA
+- **AND** its names identify the tested merge commit SHA
 
 ##### Evidence
 

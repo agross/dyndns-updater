@@ -10,6 +10,14 @@
     ':automergeBranch',
     ':automergeMinor',
   ],
+  packageRules: [
+    {
+      matchManagers: ['gomod'],
+      matchDepNames: ['go'],
+      matchDepTypes: ['golang'],
+      rangeStrategy: 'bump',
+    },
+  ],
   labels: [
     'dependencies',
   ],
